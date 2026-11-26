@@ -89,14 +89,32 @@ add_library(myplugins SHARED
 )
 target_link_libraries(myplugins nvinfer cudart)
 
-set(YOLO_PLATFORM "AUTO" CACHE STRING "YOLO backend: AUTO, RTX5080, or ORIN_NX")
-set_property(CACHE YOLO_PLATFORM PROPERTY STRINGS AUTO RTX5080 ORIN_NX)
+set(YOLO_PLATFORM "AUTO" CACHE STRING "YOLO backend: AUTO, RTX5080, RTX3060, or ORIN_NX")
+set_property(CACHE YOLO_PLATFORM PROPERTY STRINGS AUTO RTX5080 RTX3060 ORIN_NX)
 
 if(YOLO_PLATFORM STREQUAL "AUTO")
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
     set(YOLO_PLATFORM "ORIN_NX")
   else()
-    set(YOLO_PLATFORM "RTX5080")
+    find_program(NVIDIA_SMI_EXECUTABLE nvidia-smi)
+    if(NVIDIA_SMI_EXECUTABLE)
+      execute_process(
+        COMMAND ${NVIDIA_SMI_EXECUTABLE} --query-gpu=compute_cap --format=csv,noheader
+        OUTPUT_VARIABLE YOLO_COMPUTE_CAPABILITY
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+      )
+    endif()
+    if(YOLO_COMPUTE_CAPABILITY MATCHES "^8\\.6")
+      set(YOLO_PLATFORM "RTX3060")
+    elseif(YOLO_COMPUTE_CAPABILITY MATCHES "^12\\.0")
+      set(YOLO_PLATFORM "RTX5080")
+    else()
+      message(FATAL_ERROR
+        "Could not auto-select a supported desktop YOLO backend for CUDA compute capability "
+        "'${YOLO_COMPUTE_CAPABILITY}'. Set YOLO_PLATFORM explicitly."
+      )
+    endif()
   endif()
 endif()
 
@@ -106,6 +124,9 @@ if(YOLO_PLATFORM STREQUAL "ORIN_NX")
 elseif(YOLO_PLATFORM STREQUAL "RTX5080")
   set(YOLO_BACKEND_SOURCE src/backend/tensorrt_rtx5080.cpp)
   set(YOLO_CUDA_ARCH 120)
+elseif(YOLO_PLATFORM STREQUAL "RTX3060")
+  set(YOLO_BACKEND_SOURCE src/backend/tensorrt_rtx3060.cpp)
+  set(YOLO_CUDA_ARCH 86)
 else()
   message(FATAL_ERROR "Unsupported YOLO_PLATFORM=${YOLO_PLATFORM}")
 endif()

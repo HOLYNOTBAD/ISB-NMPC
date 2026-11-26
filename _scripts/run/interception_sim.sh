@@ -24,7 +24,15 @@ export ENABLE_LIVE_FILTER_EVAL="${ENABLE_LIVE_FILTER_EVAL:-1}"
 export ENABLE_ISBNMPC_LOG="${ENABLE_ISBNMPC_LOG:-0}"
 export CONTROLLER_DRY_RUN="${CONTROLLER_DRY_RUN:-false}"
 export ENABLE_LAUNCH_TERMINALS="${ENABLE_LAUNCH_TERMINALS:-1}"
-export TARGET_DETECTION_YOLO_ENGINE_FILE="${TARGET_DETECTION_YOLO_ENGINE_FILE:-${WS_DIR}/src/yolo/weights/balloon_640x480_rtx5080.engine}"
+if [ -z "${TARGET_DETECTION_YOLO_ENGINE_FILE:-}" ]; then
+    GPU_COMPUTE_CAPABILITY="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -n 1)"
+    if [ "${GPU_COMPUTE_CAPABILITY}" = "8.6" ]; then
+        TARGET_DETECTION_YOLO_ENGINE_FILE="${WS_DIR}/src/yolo/weights/balloon_640x480_rtx3060.engine"
+    else
+        TARGET_DETECTION_YOLO_ENGINE_FILE="${WS_DIR}/src/yolo/weights/balloon_640x480_rtx5080.engine"
+    fi
+fi
+export TARGET_DETECTION_YOLO_ENGINE_FILE
 export ROSBAG_OUTPUT_DIR="${ROSBAG_OUTPUT_DIR:-${WS_DIR}/rosbag/simulation}"
 export ROSBAG_OUTPUT_SUFFIX="${ROSBAG_OUTPUT_SUFFIX:-interception}"
 CAMERA_PARAM_FILE="${WS_DIR}/src/camera_driver/config/camera/camera_params_usb_imx577_30degree.yaml"
